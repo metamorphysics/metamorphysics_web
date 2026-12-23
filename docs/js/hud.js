@@ -49,11 +49,21 @@ export function title(page, s, x, y, size, t) {                            // ev
   size = fit(page, s, size, 60); x -= 4 * size * s.length;
   [...s].forEach((c, k) => page.text(c, x + 8 * size * k, y, size, ROWS[(((k - Math.floor(6 * t)) % 10) + 10) % 10]));
 }
-export function top10(page, mode, rows, t, build, mine = null, y = 84, whose = "") {          // mine: your line, it blinks. Returns the rows' places
+export function top10(page, mode, rows, t, build, mine = null, y = 84, tabs = [], which = "") {          // mine: your line, it blinks. tabs: [[what it says, its key]]. Returns the places to tap
   const { narrow } = page, x = page.wide / 2, left = narrow ? x - 250 : x - 396, out = [];
   panel(page, y, y + 500);
-  title(page, "TOP 10", x, y + 26, 6, t);
-  page.middle((mode === "one fall" ? narrow && whose ? "ONE FALL" : "ONE FALL AND YOU'RE OUT" : "REGULAR") + whose, x, y + 86, 2, CYAN);
+  if (tabs.length) {                           // whose: a tab for each table
+    title(page, mode === "one fall" ? "ONE FALL TOP 10" : "TOP 10", x, y + 20, 6, t);
+    const wide = narrow ? 160 : 200, gap = 10, x0 = x - (tabs.length * (wide + gap) - gap) / 2;
+    tabs.forEach(([s, key], k) => {
+      const a = x0 + k * (wide + gap), on = key === which;
+      if (on) { page.box(a, y + 76, a + wide, y + 112, CYAN); page.middle(s, a + wide / 2, y + 87, 2, NIGHT); } else button(page, s, a, y + 76, a + wide, y + 112, false);
+      out.push([key, [a - gap / 2, y + 66, a + wide + gap / 2, y + 118]]);
+    });
+  } else {
+    title(page, "TOP 10", x, y + 26, 6, t);
+    page.middle(mode === "one fall" ? "ONE FALL AND YOU'RE OUT" : "REGULAR", x, y + 86, 2, CYAN);
+  }
   for (let k = 0; k < 10; ++k) {
     const r = rows[k], at = y + 126 + 36 * k;
     let color = ROWS[k];
@@ -67,7 +77,10 @@ export function top10(page, mode, rows, t, build, mine = null, y = 84, whose = "
     page.text(more, left + (narrow ? 446 : 504), at + 4, 2, color);
     if (r.id || (r.keys && r.build === build)) { out.push(["watch" + k, [left - 20, at - 8, x + (narrow ? 250 : 396), at + 28]]); if (!narrow && more.length < 8) page.text("WATCH", left + 644, at + 4, 2, DIM); }
   }
-  if (narrow && out.length) page.middle("TAP A ROW TO WATCH THAT RUN", x, y + 480, 1.5, DIM);
+  if (narrow && out.length > tabs.length) page.text("TAP A ROW TO WATCH THAT RUN", left, y + 480, 1.5, DIM);
+  const [s, size] = narrow ? ["ARXIV PAPER", 1.5] : ["PAPER: ARXIV 2612.29337", 2], from = narrow ? x + 250 - 8 * size * s.length : x - 4 * size * s.length;
+  page.text(s, from, y + (narrow ? 480 : 477), size, DIM);
+  out.push(["paper", [from - 12, y + 472, from + 8 * size * s.length + 12, y + 506]]);
   return out;
 }
 export function letters(page, entry, t, top) {                             // as on wheels behind small windows

@@ -29,12 +29,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 #film { bottom: calc(10px + var(--b)); padding: 0 12px; }
 #film span { background: #05081ce6; padding: 10px 12px; }
 #film button { font: inherit; letter-spacing: inherit; color: #0ff; background: #05081cf2; border: 3px solid #0ff; padding: 10px 18px; min-height: 48px; cursor: pointer; }
+#paper { position: fixed; touch-action: manipulation; -webkit-tap-highlight-color: transparent; color: transparent; font-size: 0; }
 [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <canvas id="view" aria-label="Microduck Ski, a downhill game"></canvas>
 <div id="start"><span id="say">LOADING THE HILL ...</span></div>
+<a id="paper" hidden target="_blank" rel="noopener" href="https://arxiv.org/abs/2612.29337" title="Metamorphysics: A GPU Physics Engine for Real2Sim2Real Robotics">The paper on arXiv: Metamorphysics: A GPU Physics Engine for Real2Sim2Real Robotics</a>
 <div id="film" hidden><span id="film-say"></span><button id="film-give">SAVE / SHARE</button><button id="film-end">STOP</button></div>
 <script type="module" src="js/main.js"></script>
 </body>

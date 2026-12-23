@@ -20,7 +20,7 @@ const options = new URLSearchParams(location.search), $ = (id) => document.getEl
 class Game {
   constructor(ski, scene, first, build) {
     Object.assign(this, { ski, scene, build, down: new Set(), pressed: [], page: new Page(), sound: new Sound(), entry: null, row: null, buttons: [], view: 0, attempt: 0, best: 0 });
-    this.first = first; this.everyone = null; this.shared = true;                       // (the table of all players, and whether it is the one you see)
+    this.first = first; this.everyone = null; this.picked = this.passing = "week"; this.turn = -1; this.held = 0; this.shown = false;     // (the table of all players; the one you see: week, ever or mine)
     this.home = this.seed = +(options.get("seed") ?? 5); this.stage = +(options.get("stage") ?? 1); this.mode = MODES[0];
     this.demo = true; this.film = null; this.asked = null;
     let store = null; try { store = localStorage; } catch { /* forbidden: this visit only */ }
@@ -28,6 +28,7 @@ class Game {
     try { this.sound.on = store.getItem("microduck_ski_tune") !== "off"; } catch { /* on */ }
     this.canvas = scene.gl.canvas; this.insets = [0, 0, 0, 0];
     this.input = new Input(this.canvas, this);
+    $("paper").onclick = () => $("paper").blur(); $("paper").onkeydown = (e) => e.stopPropagation();       // (Enter on the link opens it, afterwards it plays again)
     this.sharp = Math.min(devicePixelRatio || 1, 2); this.pace = { n: 0, sum: 0, was: null, stop: false };
     this.hillNow = null;
     this.start();
@@ -41,7 +42,9 @@ class Game {
     this.everyone = all;
     if (!options.has("seed")) { this.home = all.seed; if (this.demo) { this.seed = this.home; this.start(); } }        // (this week's hill)
   }
-  table(mode) { return this.everyone && this.shared ? this.everyone.table(mode, this.first) : this.top.rows[mode] || []; }
+  get which() { return this.demo ? this.passing : this.picked; }
+  get tabs() { return !this.everyone ? [] : [["THIS WEEK", "week"], ...(this.everyone.ever ? [["ALL TIME", "ever"]] : []), ["MINE", "mine"]]; }
+  table(mode) { return this.everyone && this.which !== "mine" ? this.everyone.table(mode, this.first, this.which) : this.top.rows[mode] || []; }
   async send() {                                 // the last run, once: with the letters it has now
     const { everyone: all, run } = this, last = this.lastRun;
     if (!all || !last || last.sent || !all.counts(run)) return;
@@ -53,7 +56,7 @@ class Game {
     say("SENDING YOUR RUN ...", 60);
     try {
       const r = await all.send(run, last.name, this.build, last.keys);
-      if (r.ok && r.place) { last.id = r.id; await all.load(this.build); const at = all.table(run.mode, this.first).findIndex((q) => q.id === r.id); say(at < 0 ? "SENT!" : `NUMBER ${at + 1} OF EVERYONE!`); }
+      if (r.ok && r.place) { last.id = r.id; await all.load(this.build); const at = (which) => 1 + all.table(run.mode, this.first, which).findIndex((q) => q.id === r.id), week = at("week"), ever = all.ever ? at("ever") : 0; say(!week ? "SENT!" : `NUMBER ${week} THIS WEEK` + (ever ? `, ${ever} OF ALL TIME!` : "!")); }
       else say(r.ok ? "SENT!" : "NOT IN THE TABLE: " + r.why.toUpperCase());
     } catch { say("THE SHARED TABLE DOES NOT ANSWER"); }
   }
@@ -119,7 +122,6 @@ class Game {
     else if (this.top.name === null || this.mode !== "one fall") { this.entry = new Initials(this.row.name); return; }
     if (this.top.name !== null) this.send();
   }
-  get whose() { return !this.everyone ? "" : this.shared ? ", EVERYONE THIS WEEK" : ", ON THIS DEVICE"; }
   calm() { return this.run.rules.madeIt ? 2.6 : this.mode === "one fall" ? 0.9 : 1.5; }
   entered() {
     this.top.rename(this.mode, this.row, this.entry.name); this.lastRun.name = this.row.name;
@@ -175,7 +177,7 @@ class Game {
       else if (k === "video") { this.record(); break; }
       else if (k === "initials") { if (this.row && this.finished !== null) this.entry = new Initials(this.row.name); }
       else if (k === "tune") { this.sound.on = !this.sound.on; try { this.saved.setItem("microduck_ski_tune", this.sound.on ? "on" : "off"); } catch { /* this visit only */ } }
-      else if (k === "shared") this.shared = !this.shared;
+      else if (["week", "ever", "mine"].includes(k)) { if (this.demo) { this.passing = k; this.held = performance.now() + 15000; } else this.picked = k; }          // (in the demo: that table stays for a while)
       else if (k === "restart") this.start();
       else if (k === "camera") this.view = (this.view + 1) % 3;
       else if (k === "quit") { if (!this.demo) { this.demo = true; this.start(); } }
@@ -229,14 +231,20 @@ class Game {
     const s = getComputedStyle(document.documentElement);
     this.insets = this.film ? [0, 0, 0, 0] : ["--t", "--r", "--b", "--l"].map((k) => parseFloat(s.getPropertyValue(k)) || 0);
   }
+  link(b) {                                      // the paper: a real link over its line in the table (a page that the game opens itself would be blocked)
+    const a = $("paper"), k = innerWidth / this.page.wide, now = b ? b.map((v) => Math.round(v * k)) : [];
+    if (now.join() === this.linked) return;
+    this.linked = now.join(); a.hidden = !b;
+    if (b) Object.assign(a.style, { left: now[0] + "px", top: now[1] + "px", width: now[2] - now[0] + "px", height: now[3] - now[1] + "px" });
+  }
   place(x, y) { const r = this.canvas.getBoundingClientRect(); return [(x - r.left) / r.width * this.page.wide, (y - r.top) / r.height * this.page.high]; }
   paint() {
-    const { page, run, t } = this, r = run.rules, aspect = this.canvas.width / this.canvas.height, touch = this.input.touch;
+    const { page, run, t, shown } = this, r = run.rules, aspect = this.canvas.width / this.canvas.height, touch = this.input.touch;
     const wide = aspect >= 1.25 ? 720 * aspect : Math.max(540, 900 * Math.min(aspect, 1)), unit = this.film ? 0 : wide / innerWidth;
     page.clear(wide, wide / aspect);
     [page.top, page.right, page.bottom, page.left] = this.insets.map((q) => q * unit);
     const x = wide / 2, low = page.high - page.bottom, seconds = performance.now() / 1000;
-    this.buttons = [];
+    this.buttons = []; this.shown = false;
     const right = this.pack[1] ? [["BOOST!", WHITE]] : this.pack[0] ? [[(page.narrow ? "" : "PRESENT ") + "*".repeat(this.pack[0]), RED]] : [];
     if (run.stage > 1) right.push([`HILL ${run.stage}`, CYAN]);
     if (this.demo) right.push(["DEMO", CYAN]); else if (this.watching) right.push([this.watching.name, CYAN]); else if (this.mode === "one fall") right.push([page.narrow ? `TRY ${this.attempt}` : `ONE FALL, TRY ${this.attempt}`, CYAN]);
@@ -254,13 +262,15 @@ class Game {
       else hud.said(page, "FLICK THE LETTERS UP OR DOWN", x, top + 536, 2, CYAN);
     } else if (board) {
       this.board = this.mode;
-      this.buttons = hud.top10(page, this.mode, this.table(this.mode), t, this.build, this.everyone && this.shared ? this.lastRun : this.row, top, this.whose);
+      this.buttons = hud.top10(page, this.mode, this.table(this.mode), t, this.build, this.everyone && this.which !== "mine" ? this.lastRun : this.row, top, this.tabs, this.which);
       const k = (key, s) => touch ? s : `${key}: ${s}`;
-      this.buttons.push(...hud.buttons(page, top + 512, [[k("R", "RETRY"), "restart"], [k("V", "SAVE VIDEO"), "video"], [r.madeIt ? k("N", "HARDER HILL!") : k("N", "OTHER HILL"), "new"], ...(this.row ? [[k("I", "LETTERS"), "initials"]] : []), ...(this.everyone ? [[this.shared ? "MINE" : "EVERYONE", "shared"]] : [])], touch));
+      this.buttons.push(...hud.buttons(page, top + 512, [[k("R", "RETRY"), "restart"], [k("V", "SAVE VIDEO"), "video"], [r.madeIt ? k("N", "HARDER HILL!") : k("N", "OTHER HILL"), "new"], ...(this.row ? [[k("I", "LETTERS"), "initials"]] : [])], touch));
       hud.said(page, t < this.noteUntil ? this.note : `${this.message}  ${total}`, x, page.narrow || low < top + 640 ? top - 26 : low - 34, 2, YELLOW);
-    } else if (this.demo && t % 20 < 9 && this.finished === null) {                 // (the top 10s come and go while nobody plays)
-      this.board = MODES[Math.floor(t / 20) % 2];
-      this.buttons = hud.top10(page, this.board, this.table(this.board), t, this.build, null, top, this.whose);
+    } else if (this.demo && (t % 20 < 9 || performance.now() < this.held) && this.finished === null) {                 // (the top 10s come and go while nobody plays)
+      const show = this.everyone?.ever ? ["week", "ever"] : ["week"];
+      if (!shown && performance.now() >= this.held) { ++this.turn; this.board = MODES[Math.floor(this.turn / show.length) % 2]; this.passing = show[this.turn % show.length]; }
+      this.shown = true;
+      this.buttons = hud.top10(page, this.board, this.table(this.board), t, this.build, null, top, this.tabs, this.which);
     } else if (this.finished !== null) { hud.said(page, this.message, x, said, 5, YELLOW); hud.said(page, total, x, said + 76, 3, WHITE); }
     else if (t < this.messageUntil) hud.said(page, this.message, x, said, 4, YELLOW);
     if (this.demo) {
@@ -270,6 +280,8 @@ class Game {
     } else if (this.film) { if (this.finished !== null) hud.CREDIT.forEach((s, k) => hud.said(page, s, x, low - 58 + 28 * k, 1.5, CYAN)); }
     else if (this.watching) hud.said(page, touch ? "TAP TO GO BACK" : "ANY KEY: BACK", x, low - 40, 2, CYAN);
     else if (this.finished === null) this.hints(page, touch, low, x, t, under);
+    const paper = this.buttons.findIndex((b) => b[0] === "paper");                    // (at the bottom of the table)
+    this.link(paper < 0 ? null : this.buttons.splice(paper, 1)[0][1]);
   }
   hints(page, touch, low, x, t, under) {
     if (touch) {                                 // two buttons for the right thumb, and where the left one is

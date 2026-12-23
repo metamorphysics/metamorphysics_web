@@ -3,7 +3,7 @@
 const HERE = ["localhost", "127.0.0.1"].includes(location.hostname);
 
 export class Everyone {
-  constructor(url) { this.url = url; this.seed = null; this.rows = {}; this.on = false; }
+  constructor(url) { this.url = url; this.seed = null; this.rows = {}; this.ever = null; this.on = false; }
   static async find() {
     let url = HERE ? new URLSearchParams(location.search).get("board") : null;
     if (!url) try { url = (await (await fetch("data/board.json")).json()).url; } catch { /* none */ }
@@ -19,12 +19,12 @@ export class Everyone {
   async load(build) {
     const d = await this.ask("what=top");
     this.on = d.ok === true && d.build === build;          // (another version of the game has its own board)
-    if (this.on) { this.seed = d.seed; this.rows = d.rows; }
+    if (this.on) { this.seed = d.seed; this.rows = d.rows; this.ever = d.ever || null; }           // (ever: the best of all weeks; an older script in the sheet does not send it)
     return this.on;
   }
   counts(run) { return this.on && run.seed === this.seed + run.stage - 1; }
   send(run, name, build, keys) { return this.ask("", { v: 1, build, seed: run.seed, stage: run.stage, mode: run.mode, keys, name, score: run.rules.score, print: run.print }); }
   run(id) { return this.ask("what=run&id=" + encodeURIComponent(id)); }
   // the table with the computer's runs where nobody is yet
-  table(mode, first) { return [...(this.rows[mode] || []), ...first[mode]].sort((a, b) => b.score - a.score).slice(0, 10); }
+  table(mode, first, which = "week") { return [...((which === "ever" ? this.ever : this.rows)?.[mode] || []), ...first[mode]].sort((a, b) => b.score - a.score).slice(0, 10); }
 }
