@@ -16,7 +16,7 @@ const ROWS = 100, LONG = 10, SIDE = [], TILE_UV = 1.2 * 20;
 for (const [from, to, step] of [[-11.2, -8.4, 0.7], [-8.4, -4.4, 0.5], [-4.4, -2.4, 0.2], [-2.4, 2.4, 0.1], [2.4, 4.4, 0.2], [4.4, 8.4, 0.5], [8.4, 11.21, 0.7]]) for (let d = from; d < to - 1e-6; d += step) SIDE.push(d);
 const COLS = SIDE.length - 1, WIDE = COLS + 1, TALL = ROWS + 3;    // (a skirt before and after hides the seams)
 const TILES = 13, BEHIND = 1, STRIDE = 20;
-const TRACKS = 1200, FLAKES = 900, FALLING = 420, PAPERS = 240;
+const TRACKS = 1200, FLAKES = 900, FALLING = 2400, PAPERS = 240;
 const F32 = 5126, I8 = 5120, U8 = 5121, U16 = 5123;
 
 export class Scene {
@@ -43,7 +43,7 @@ export class Scene {
     this.flakeV = new Float32Array(4 * FLAKES); this.flakeNext = 0;                       // velocity, age
     const r = random(4), fall = new Float32Array(7 * FALLING), paper = new ArrayBuffer(20 * PAPERS), pf = new Float32Array(paper), pc = new Uint8Array(paper);
     this.flakeSize = Float32Array.from({ length: FLAKES }, () => 0.0026 + 0.0070 * r() ** 2);
-    for (let i = 0; i < FALLING; ++i) fall.set([r(), r(), r(), 0.004 + 0.005 * r(), 0.25 * normal(r), 0.25 * normal(r), -0.6 - 0.4 * r()], 7 * i);
+    for (let i = 0; i < FALLING; ++i) fall.set([r(), r(), r(), 0.004 + 0.008 * r() ** 2, 0.25 * normal(r), 0.25 * normal(r), -0.6 - 0.4 * r()], 7 * i);
     this.fallArray = gl.array([[gl.buffer(fall), [[0, 4, F32, false, 28, 0], [1, 3, F32, false, 28, 16]]]]);
     const colors = [[255, 38, 51], [255, 191, 26], [51, 179, 77], [51, 128, 255], [255, 115, 191], [255, 128, 26]];
     for (let i = 0; i < PAPERS; ++i) { pf.set([1.6 * normal(r), 1.6 * normal(r), 1.5 + 3.5 * r(), 0.011 + 0.011 * r()], 5 * i); pc.set([...colors[i % 6], 255], 20 * i + 16); }
@@ -396,7 +396,7 @@ export class Scene {
     g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA);
     gl.use("flake"); g.bindBuffer(g.ARRAY_BUFFER, this.flakeBuffer); g.bufferSubData(g.ARRAY_BUFFER, 0, this.flakes);
     g.bindVertexArray(this.flakeArray); g.drawArrays(g.POINTS, 0, FLAKES);
-    g.uniform4f(gl.use("fall").uWind, 0.5 * storm, -2.2 * storm, -0.8 * storm, time); g.bindVertexArray(this.fallArray); g.drawArrays(g.POINTS, 0, Math.floor((0.12 + 0.88 * storm) * FALLING));
+    g.uniform4f(gl.use("fall").uWind, 0.5 * storm, -2.2 * storm, -0.8 * storm, time); g.bindVertexArray(this.fallArray); g.drawArrays(g.POINTS, 0, Math.floor((0.5 + 0.5 * storm) * FALLING));
     if (cheer !== null && cheer < 12) {
       const e = this.hill.length + 5.5,                               // (the duck skis into it)
         y = this.hill.course(e)[0];

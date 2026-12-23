@@ -91,8 +91,9 @@ SHADERS.fall[1] = SHADERS.flake[1];
 
 export class GL {
   constructor(canvas, { shadow = 1024 } = {}) {
+    let why = ""; canvas.addEventListener("webglcontextcreationerror", (e) => { why = e.statusMessage || ""; });
     const g = this.g = canvas.getContext("webgl2", { alpha: false, antialias: true, powerPreference: "high-performance", stencil: false });
-    if (!g) throw new Error("This browser has no WebGL 2.");
+    if (!g) throw new Error("This browser gives no WebGL 2" + (why ? " (" + why + ")" : "") + ". Restart it, switch its graphics acceleration on, or try another browser.");
     this.canvas = canvas; this.programs = {}; this.shadowSize = shadow;
     for (const [name, [v, f]] of Object.entries(SHADERS)) this.programs[name] = this.program(name, v, f);
     this.tex = g.createTexture(); g.bindTexture(g.TEXTURE_2D, this.tex);
