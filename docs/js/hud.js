@@ -1,123 +1,81 @@
-// The settings panel's behaviour (css/hud.css), as tinypathtracer's: closed at start (?hud=1 opens it), the menu
-// button opens it, its X, H or Esc close it, the menu button and title fade out after IDLE seconds without input; on
-// phones a bottom sheet that a swipe down (by its grabber or header) or a tap on the image closes.
-import { SCENES } from './scenes.js';
-const IDLE = 3;
-const ARROW = (d) => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}" stroke="currentColor" stroke-width="2"
-  stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
+// Everything on the screen that is not the hill (hud.py): the bar, messages, the top 10, the letters, the buttons. Landscape
+// is 720 units high; upright is about 540 wide.
+import { CYAN, DIM, NIGHT, RED, ROWS, WHITE, YELLOW } from "./retro.js";
+import { Initials, LETTERS } from "./top10.js";
+export const CREDIT = ["MICRODUCK SKI, MADE WITH METAMORPHYSICS.", "ROBOT: POLLEN ROBOTICS, CC BY-NC-SA 4.0"];
 
-// The previous / next scene buttons (B, N): to the scene's neighbours in SCENES, keeping the chosen renderer
-function sceneNav() {
-  const web = new URL('../', import.meta.url);
-  const here = SCENES.findIndex((s) => new URL(s.path, web).pathname === location.pathname);
-  if (here < 0 || SCENES.length < 2) return;
-  const go = (k) => {
-    const s = SCENES[(here + k + SCENES.length) % SCENES.length];
-    const url = new URL(s.path, web);
-    const render = new URLSearchParams(location.search).get('render') || new URLSearchParams(location.search).get('backend');
-    if (render) url.searchParams.set('render', render);
-    location.href = url.href;
-  };
-  for (const [cls, k, d, label] of [['prev', -1, 'M12.5 4l-6 6 6 6', 'Previous scene (B)'], ['next', 1, 'M7.5 4l6 6-6 6', 'Next scene (N)']]) {
-    const b = document.createElement('button');
-    b.className = `scene-nav ${cls}`;
-    b.type = 'button';
-    b.title = `${label}: ${SCENES[(here + k + SCENES.length) % SCENES.length].name}`;
-    b.setAttribute('aria-label', b.title);
-    b.innerHTML = ARROW(d);
-    b.addEventListener('click', () => go(k));
-    document.body.appendChild(b);
-  }
-  window.addEventListener('keydown', (e) => {
-    if (e.target.closest && e.target.closest('input, select, textarea')) return;
-    if (e.code === 'KeyB') go(-1);
-    else if (e.code === 'KeyN') go(1);
-  });
+const fit = (page, s, size, margin = 24) => Math.min(size, (page.wide - page.left - page.right - margin) / (8 * s.length + 6));
+export function said(page, s, x, y, size, color, alpha = 0.80) {           // on a dark plate: readable before snow, sky and pines
+  size = fit(page, s, size);
+  const w = 4 * size * s.length + 3 * size;
+  page.box(x - w, y - 3 * size, x + w, y + 10 * size, NIGHT, alpha);
+  page.middle(s, x, y, size, color);
 }
-
-export function setupHud({ viewport }) {
-  sceneNav();
-  const hud = document.getElementById('hud');
-  const params = new URLSearchParams(location.search);
-  const sheet = window.matchMedia('(max-width: 640px), (pointer: coarse) and (max-width: 1024px)');
-  const setHud = (open) => { hud.classList.toggle('hidden', !open); hud.style.transform = ''; };
-  if (params.get('hud') !== '1') setHud(false);
-  document.getElementById('hud-toggle').addEventListener('click', () => setHud(true));
-  hud.querySelector('.hud-close').addEventListener('click', () => setHud(false));
-  window.addEventListener('keydown', (e) => {
-    if (e.target.closest && e.target.closest('input, select, textarea')) return;
-    if (e.code === 'KeyH') setHud(hud.classList.contains('hidden'));
-    else if (e.code === 'Escape') setHud(false);
+export function bar(page, score, metres, speed, left, right) {             // returns where it ends
+  const { wide: w, top: t, narrow } = page, x0 = page.left + 20, high = t + (narrow ? 78 : 48);
+  page.box(0, 0, w, high, NIGHT, 0.85); page.box(0, high, w, high + 3, DIM);
+  let x = page.text(String(score), x0, t + 13, 3, YELLOW);
+  const far = `${metres}M  ${speed.toFixed(0)} KM/H`;
+  if (narrow) page.text(far, x0, t + 50, 2, CYAN); else page.text(far, Math.max(x + 30, x0 + 180), t + 17, 2, CYAN);
+  if (left !== null) page.middle(left.toFixed(1), w / 2, t + 10, 4, left < 6 && left * 4 % 1 < 0.7 ? RED : WHITE);
+  x = w - page.right - 20;
+  right.slice().reverse().forEach(([s, color], k) => {
+    if (narrow) { page.text(s, x - 16 * s.length, t + 17 + 33 * k, 2, color); return; }
+    x -= 16 * s.length; page.text(s, x, t + 17, 2, color); x -= 32;
   });
-  // (a tap on the image closes the sheet on phones)
-  viewport.addEventListener('pointerdown', () => { if (sheet.matches && !hud.classList.contains('hidden')) setHud(false); });
-  // idle: the menu button and the title fade out
-  let timer = 0;
-  const active = () => {
-    document.body.classList.remove('idle');
-    clearTimeout(timer);
-    timer = setTimeout(() => document.body.classList.add('idle'), IDLE * 1000);
-  };
-  for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel']) window.addEventListener(ev, active, { capture: true, passive: true });
-  active();
-  // swipe the sheet down to close it: it follows the finger, closes past a third of its height or on a flick
-  let drag = null;
-  for (const el of [hud.querySelector('.hud-grabber'), hud.querySelector('.hud-header')]) {
-    el.addEventListener('pointerdown', (e) => {
-      if (!sheet.matches || e.target.closest('button')) return;
-      drag = { id: e.pointerId, y0: e.clientY, t0: performance.now(), dy: 0 };
-      el.setPointerCapture(e.pointerId);
-      hud.classList.add('dragging');
-    });
-    el.addEventListener('pointermove', (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      drag.dy = Math.max(0, e.clientY - drag.y0);
-      hud.style.transform = `translateY(${drag.dy}px)`;
-    });
-    const end = (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      const { dy, t0 } = drag;
-      drag = null;
-      hud.classList.remove('dragging');
-      const flick = dy / Math.max(1, performance.now() - t0) > 0.5;
-      if (dy > hud.offsetHeight / 3 || (flick && dy > 24)) {
-        hud.style.transform = `translateY(${hud.offsetHeight}px)`;
-        setTimeout(() => setHud(false), 200);
-      } else hud.style.transform = '';
-    };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
-  }
-  return { setHud };
+  return high + 3;
 }
-
-// The loading screen: loadingScreen('MMP box stack') shows it; .set(detail, fraction 0..1) updates it; .done() fades it
-// out. .fromPathTracer(base, span) turns the path tracer's progress ("Compiling shaders 5 / 16 ...") into a fraction.
-export function loadingScreen(title) {
-  let el = document.getElementById('loading-overlay');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'loading-overlay';
-    el.innerHTML = `<div class="loading-card"><div class="loading-brand">Metamorphysics</div>
-      <div class="loading-title"></div><div class="progress-track"><div class="progress-bar"></div></div>
-      <div class="loading-detail"></div></div>`;
-    document.body.appendChild(el);
+export function button(page, s, x0, y0, x1, y1, bright = true, size = 2) {
+  page.box(x0, y0, x1, y1, NIGHT, 0.92); page.frame(x0, y0, x1, y1, 3, bright ? CYAN : DIM);
+  page.middle(s, (x0 + x1) / 2, (y0 + y1) / 2 - 3.5 * size, size, bright ? CYAN : DIM);
+}
+// [[what it says, its key]] side by side, in as many rows as they need; returns [[key, place]] for mouse and finger
+export function buttons(page, y, names, big) {
+  const size = big ? 3 : 2, high = big ? 62 : 42, gap = big ? 16 : 24, wide = names.map(([s]) => 8 * size * s.length + (big ? 40 : 36)), room = page.wide - page.left - page.right - 16, rows = [[]], out = [];
+  let x = 0;
+  names.forEach((n, k) => { if (x && x + wide[k] > room) { rows.push([]); x = 0; } rows[rows.length - 1].push(k); x += wide[k] + gap; });
+  for (const row of rows) {
+    let at = (page.wide - row.reduce((a, k) => a + wide[k], gap * (row.length - 1))) / 2;
+    for (const k of row) { button(page, names[k][0], at, y, at + wide[k], y + high, true, size); out.push([names[k][1], [at - gap / 2, y - 6, at + wide[k] + gap / 2, y + high + 6]]); at += wide[k] + gap; }
+    y += high + 12;
   }
-  el.classList.remove('gone');
-  el.querySelector('.loading-title').textContent = title;
-  const bar = el.querySelector('.progress-bar'), detail = el.querySelector('.loading-detail');
-  const api = {
-    set(text, fraction = null) {
-      if (text != null) detail.textContent = text;
-      if (fraction != null) bar.style.width = `${Math.round(Math.max(0.03, Math.min(1, fraction)) * 100)}%`;
-    },
-    fromPathTracer(base, span) {
-      return (title, d) => {
-        const m = `${title} ${d || ''}`.match(/(\d+)\s*\/\s*(\d+)/);
-        api.set(`${title} ${d || ''}`.trim(), m ? base + (span * Number(m[1])) / Number(m[2]) : null);
-      };
-    },
-    done() { api.set('', 1); setTimeout(() => el.classList.add('gone'), 150); },
-  };
-  return api;
+  return out;
+}
+export function panel(page, y0, y1) {
+  const wide = Math.min(880, page.wide - page.left - page.right - 12), x = page.wide / 2;
+  page.box(x - wide / 2, y0, x + wide / 2, y1, NIGHT, 0.96); page.frame(x - wide / 2, y0, x + wide / 2, y1, 4, DIM);
+}
+export function title(page, s, x, y, size, t) {                            // every letter in the next color, and the colors walk on
+  size = fit(page, s, size, 60); x -= 4 * size * s.length;
+  [...s].forEach((c, k) => page.text(c, x + 8 * size * k, y, size, ROWS[(((k - Math.floor(6 * t)) % 10) + 10) % 10]));
+}
+export function top10(page, mode, rows, t, build, mine = null, y = 84, whose = "") {          // mine: your line, it blinks. Returns the rows' places
+  const { narrow } = page, x = page.wide / 2, left = narrow ? x - 250 : x - 396, out = [];
+  panel(page, y, y + 500);
+  title(page, "TOP 10", x, y + 26, 6, t);
+  page.middle((mode === "one fall" ? narrow && whose ? "ONE FALL" : "ONE FALL AND YOU'RE OUT" : "REGULAR") + whose, x, y + 86, 2, CYAN);
+  for (let k = 0; k < 10; ++k) {
+    const r = rows[k], at = y + 126 + 36 * k;
+    let color = ROWS[k];
+    if (r && mine && (r === mine || (r.id && r.id === mine.id))) color = t * 3 % 1 < 0.6 ? WHITE : CYAN;
+    page.text(String(k + 1).padStart(2), left, at, 3, color);
+    if (!r) { page.text("...", left + (narrow ? 62 : 78), at, 3, DIM); continue; }
+    page.text(r.name, left + (narrow ? 62 : 78), at, 3, color);
+    page.text(String(r.score).padStart(7), left + (narrow ? 134 : 168), at, 3, color);
+    page.text(String(r.metres).padStart(4) + "M", left + (narrow ? 316 : 358), at, 3, color);
+    const more = (r.finished ? narrow ? "*" : "FINISH!" : "") + (r.hill > 1 ? narrow ? "H" + r.hill : "  HILL " + r.hill : "");
+    page.text(more, left + (narrow ? 446 : 504), at + 4, 2, color);
+    if (r.id || (r.keys && r.build === build)) { out.push(["watch" + k, [left - 20, at - 8, x + (narrow ? 250 : 396), at + 28]]); if (!narrow && more.length < 8) page.text("WATCH", left + 644, at + 4, 2, DIM); }
+  }
+  if (narrow && out.length) page.middle("TAP A ROW TO WATCH THAT RUN", x, y + 480, 1.5, DIM);
+  return out;
+}
+export function letters(page, entry, t, top) {                             // as on wheels behind small windows
+  const { Y, GAP, HIGH, BUTTON: b } = Initials, m = page.wide / 2, y = top + Y;
+  entry.wheels.forEach((w, k) => {
+    const x = m + (k - 1) * GAP, on = k === entry.on;
+    for (const i of [Math.floor(w.at), Math.floor(w.at) + 1]) page.text(LETTERS[((i % LETTERS.length) + LETTERS.length) % LETTERS.length], x - 42, y + (i - w.at) * 108, 12, on ? CYAN : DIM, [y - 12, y + HIGH + 12]);
+    if (on) { page.text("^", x - 17.5, y - 54, 5, CYAN); page.text("~", x - 17.5, y + HIGH + 22, 5, CYAN); } else page.box(x - 57, y + HIGH + 22, x + 57, y + HIGH + 31, DIM);
+  });
+  button(page, "SUBMIT", m + b[0], top + b[1], m + b[2], top + b[3], entry.on === 3 || t * 2 % 1 < 0.7, 3);
 }
