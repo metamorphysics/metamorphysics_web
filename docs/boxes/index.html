@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#b3c9e6">
-<meta name="description" content="A 1.50 kg box drops onto a 0.36 kg one. Bullet 4, live in your browser: compare contacts, watch the distance, drag the boxes.">
+<meta name="description" content="A 1.50 kg box drops onto a 0.36 kg one. Bullet 4, live in your browser: compare contacts, watch the distance, drag the boxes, add pallets.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Metamorphysics">
 <meta property="og:title" content="Bullet 4: box stacking under impact">
@@ -43,10 +43,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 #hint span { background: var(--paper); white-space: nowrap; border-radius: 99px; padding: 5px 12px; }
 #bottom button { pointer-events: auto; font: inherit; font-weight: 600; color: var(--ink); background: none; border: 0; border-radius: 11px; min-height: 44px; padding: 0 6px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #bottom button:focus-visible { outline: 3px solid #1d6fb8; outline-offset: -3px; }
-#kinds, #starts { display: grid; gap: 4px; background: var(--paper); border-radius: 14px; padding: 4px; }
+#kinds, #grids, #starts { display: grid; gap: 4px; background: var(--paper); border-radius: 14px; padding: 4px; }
 #kinds { grid-template-columns: 1.25fr 1fr 1fr; margin-bottom: 8px; }
+#grids { grid-template-columns: 1.25fr 1fr 1fr; margin-bottom: 8px; }
 #starts { grid-template-columns: 1fr 1fr; }
-#kinds button[aria-pressed=true] { background: var(--ink); color: #fff; }
+#kinds button[aria-pressed=true], #grids button[aria-pressed=true] { background: var(--ink); color: #fff; }
 #starts button:active { background: #14202b1c; }
 @media (max-height: 480px) {
   #top { right: auto; margin: 0; width: 360px; }
@@ -72,6 +73,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
     <button data-kind="1" aria-pressed="false">Speculative</button>
     <button data-kind="2" aria-pressed="false">Discrete</button>
   </div>
+  <div id="grids" role="group" aria-label="Pallets">
+    <button data-grid="0" aria-pressed="true">1 pallet</button>
+    <button data-grid="1" aria-pressed="false">4 × 4</button>
+    <button data-grid="2" aria-pressed="false">8 × 8</button>
+  </div>
   <div id="starts" role="group" aria-label="Start again">
     <button data-start="0">Replay the impact</button>
     <button data-start="1">Stack the pallet</button>
@@ -84,17 +90,20 @@ const query = new URLSearchParams(location.search);
 const small = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 560;
 const phone = query.get('ui') ? query.get('ui') !== 'full' : small;  // ?ui=full, ?ui=phone
 let kind = Math.max(0, ['dat', 'speculative', 'discrete'].indexOf(query.get('contacts'))), start = query.has('stack') ? 1 : 0;
+const sides = [1, 4, 8, 12, 16, 20];  // (kGrids in bullet4_boxstack.cpp)
+let grid = Math.max(0, sides.indexOf(+query.get('pallets')));
 
 // The camera's vertical field of view is fixed: a narrow view (the example browser's panels take 675) stands farther back.
-const zoom = () => Math.max(1, 1.2 * innerHeight / Math.max(200, innerWidth - (phone ? 0 : 675))) * (start ? 1 : 1.35);
+const zoom = () => Math.max(1, 1.2 * innerHeight / Math.max(200, innerWidth - (phone ? 0 : 675))) * (start || grid ? 1 : 1.35);
 
-const args = ['--contacts', ['dat', 'speculative', 'discrete'][kind], '--zoom', zoom().toFixed(3)];
+const args = ['--contacts', ['dat', 'speculative', 'discrete'][kind], '--zoom', zoom().toFixed(3), '--pallets', String(sides[grid])];
 if (phone) args.push('--page-ui');
 if (start) args.push('--from-start');
 
 let started = false, running = false;
 var Module = {
   canvas,
+  locateFile: f => f + '?v=c94ba78a',  // (as boxes.js below: a phone must not mix an old file with a new one)
   onAbort: () => fail(),
   print: t => console.log(t), printErr: t => console.warn(t),
   // the start computes the first 17 s: let the words show first
@@ -128,16 +137,22 @@ function read() {
   mm('pair', pair, pair < 0);
   mm('any', any, any < 0);
   mm('deep', deep, deep > 0);
+  if (grid) {
+    el('hint').style.opacity = 1;
+    el('hint').firstElementChild.textContent = `${sides[grid] ** 2 * 19} boxes at ${Module._boxes_speed().toFixed(2)} × real time`;
+  }
   requestAnimationFrame(read);
 }
-const press = () => document.querySelectorAll('#kinds button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.kind === kind));
+const press = () => document.querySelectorAll('#kinds button, #grids button').forEach(b =>
+  b.setAttribute('aria-pressed', b.dataset.kind ? +b.dataset.kind === kind : +b.dataset.grid === grid));
 press();
 el('bottom').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.kind) kind = +b.dataset.kind; else start = +b.dataset.start;
+  if (b.dataset.kind) kind = +b.dataset.kind; else if (b.dataset.grid) grid = +b.dataset.grid; else start = +b.dataset.start;
+  if (!grid) el('hint').style.opacity = 0;
   press();
-  Module._boxes_restart(kind, start, zoom());
+  Module._boxes_restart(kind, start, zoom(), grid);
 });
 
 // --- fingers, as the mouse that Bullet 4's web host listens to: right drags a box, left turns, middle moves the view ---
@@ -196,6 +211,6 @@ canvas.addEventListener('webglcontextlost', () => {
   again();
 });
 </script>
-<script src="boxes.js" onerror="fail()"></script>
+<script src="boxes.js?v=c94ba78a" onerror="fail()"></script>
 </body>
 </html>
