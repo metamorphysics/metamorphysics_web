@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bullet 4 on WebGPU: box stacking under impact</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#b3c9e6">
+<meta name="description" content="Up to 7,600 boxes simulated by Bullet 4's GPU kernels, in your browser: compare contacts, watch the distance, drag the boxes.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>">
+<style>
+:root {
+  --t: env(safe-area-inset-top, 0px); --r: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px);
+  --ink: #14202b; --soft: #52616f; --paper: #ffffffeb; --good: #0b6b52; --bad: #b0351a;
+}
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0; background: #b3c9e6; color: var(--ink); font: 15px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
+#canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
+#load { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; text-align: center; padding: 24px; font-size: 17px; }
+#load a { color: inherit; }
+#top, #bottom { position: fixed; left: calc(10px + var(--l)); right: calc(10px + var(--r)); max-width: 460px; margin: 0 auto; pointer-events: none; }
+#top { top: calc(10px + var(--t)); }
+#bottom { bottom: calc(10px + var(--b)); }
+#read { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--paper); border-radius: 14px; padding: 9px 4px 10px; }
+#read div { padding: 0 9px; min-width: 0; }
+#read div + div { border-left: 1px solid #14202b22; }
+#read small { display: block; font-size: 12px; color: var(--soft); white-space: nowrap; }
+#read b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--good); }
+#read b:not(.none)::after { content: " mm"; font-size: 11px; font-weight: 500; }
+#read b.bad { color: var(--bad); }
+#read b.none { color: var(--soft); }
+#state { display: flex; justify-content: center; gap: 6px; margin: 8px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+#state span, #hint span { background: var(--paper); white-space: nowrap; border-radius: 99px; padding: 4px 11px; }
+#hint { text-align: center; font-size: 13px; margin: 0 0 9px; transition: opacity .6s; }
+#bottom button { pointer-events: auto; font: inherit; font-weight: 600; color: var(--ink); background: none; border: 0; border-radius: 11px; min-height: 44px; padding: 0 4px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#bottom button:focus-visible { outline: 3px solid #1d6fb8; outline-offset: -3px; }
+#kinds, #grids, #starts { display: grid; gap: 4px; background: var(--paper); border-radius: 14px; padding: 4px; }
+#kinds { grid-template-columns: 1.25fr 1fr 1fr; margin-bottom: 8px; }
+#grids { grid-template-columns: 1.25fr 1fr 1fr 1fr; margin-bottom: 8px; }
+#starts { grid-template-columns: 1fr 1fr; }
+#bottom button[aria-pressed=true] { background: var(--ink); color: #fff; }
+#starts button:active { background: #14202b1c; }
+@media (max-height: 480px) {
+  #top { right: auto; margin: 0; width: 350px; }
+  #bottom { left: auto; margin: 0; width: 320px; }
+}
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="canvas" aria-label="Pallets of boxes, simulated with Bullet 4 on the graphics processor"></canvas>
+<div id="load" role="status">Loading Bullet 4 ...</div>
+<div id="top" hidden>
+  <div id="read">
+    <div><small>Orange to teal</small><b id="pair" class="none">-</b></div>
+    <div><small>Closest pair</small><b id="any" class="none">-</b></div>
+    <div><small>Max penetration</small><b id="deep" class="none">-</b></div>
+  </div>
+  <p id="state"><span id="count"></span><span id="speed">slow motion</span></p>
+</div>
+<div id="bottom" hidden>
+  <p id="hint"><span>Drag a box, or pinch to zoom</span></p>
+  <div id="kinds" role="group" aria-label="Contacts">
+    <button data-kind="dat">Spec. + DaT</button>
+    <button data-kind="speculative">Speculative</button>
+    <button data-kind="discrete">Discrete</button>
+  </div>
+  <div id="grids" role="group" aria-label="Pallets">
+    <button data-grid="1">1 pallet</button>
+    <button data-grid="4">4 × 4</button>
+    <button data-grid="8">8 × 8</button>
+    <button data-grid="20">20 × 20</button>
+  </div>
+  <div id="starts" role="group" aria-label="Start again">
+    <button data-start="impact">Replay the impact</button>
+    <button data-start="stack">Stack the pallet</button>
+  </div>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
