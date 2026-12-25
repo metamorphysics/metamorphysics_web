@@ -1,0 +1,226 @@
+{
+ "updated": "2026-12-25T08:06:16+00:00",
+ "benchmarks": [
+  {
+   "id": "render_boxes",
+   "title": "Falling box stack",
+   "blurb": "render_boxes.py: a 64x64x64 grid (262,144 boxes) collapsing onto a ground plane, on GPU 0, GPU 1 and both.",
+   "headline": "boxes_64_gpu0"
+  },
+  {
+   "id": "piper_pick",
+   "title": "Piper pick and hold",
+   "blurb": "piper_pick.py: AgileX Piper arms grasping a 2 cm cube by contact friction on a grid of tables (32x32 and 64x64 robots).",
+   "headline": "piper_32x32"
+  },
+  {
+   "id": "cairn",
+   "title": "Stone cairns",
+   "blurb": "cairn.py: convex stones (45 per cairn, 3.6-30 cm, 14-vertex hulls) stacked on a static plane, one cairn per environment; 32x32 and 64x64 cairns (46k and 184k stones).",
+   "headline": "cairn_32x32"
+  },
+  {
+   "id": "terrain",
+   "title": "Bodies on a terrain mesh",
+   "blurb": "terrain.py: one world of N x N tiles of a 60 m heightfield terrain (8192 triangles and 600 boxes and spheres per tile), one continuous static triangle mesh with mesh edge flags; 4x4, 8x8 and 16x16 tiles (131k / 524k / 2.1M triangles, 9600 / 38k / 154k bodies), one tile per environment.",
+   "headline": "terrain_8x8"
+  },
+  {
+   "id": "dominoes",
+   "title": "Dominoes",
+   "blurb": "dominoes.py runs 1×1 and 2×2 grids of 16 concentric rings. Each scene has 5,120 dominoes with friction 0.1. The benchmark runs 600 headless steps at 1/60 s per step.",
+   "headline": "dominoes_2x2"
+  },
+  {
+   "id": "sdf_dcd",
+   "title": "SDF gear stacks",
+   "blurb": "sdf_dcd.py: ten concave voxel-SDF gears per stack, in 25x25 and 50x50 grids (6,250 and 25,000 gears). CUDA SDF collision detection with temporal caching and 60 Hz PGS contacts; scale 1, four collision steps per 1/60 s frame. Headless timings include state downloads and finite-state validation; fps counts stack-frames per second.",
+   "headline": "sdf_gears_50x50"
+  },
+  {
+   "id": "humanoids_one_world",
+   "title": "Humanoids in one world",
+   "blurb": "humanoids_one_world.py: dm_control's humanoid (21 hinges, 16 capsule and sphere bodies), 4096 and 32768 of them 3 m apart in one world, all colliding with each other and the ground; each a GPU robot (articulated body algorithm) with its contacts in the PGS manifold model, 4 sub-steps per 5 ms step. Headless; fps counts humanoid-steps per second.",
+   "headline": "humanoids_32768"
+  },
+  {
+   "id": "wuji_hand",
+   "title": "Wuji Hand 2 in-hand manipulation",
+   "blurb": "wuji_hand.py: pre-trained RL policy (CUTLASS BF16 actor + baked TDS + convex-hull SAT narrowphase, single CUDA graph) reorienting a cube in-hand; 4096, 16384 and 32768 parallel hands at 50 Hz policy / 200 Hz physics (fps counts env-steps per second).",
+   "headline": "wuji_32768"
+  },
+  {
+   "id": "nvidia_dex",
+   "title": "NVIDIA Dex: Rizon 4s + Sharpa Wave peg insertion",
+   "blurb": "nvidia_dex.py: Metamorphysics-trained unassisted NVIDIA Dex guarded C+ LSTM policy (BF16 Tensor Cores + baked TDS soft-contact + guarded DaT, single CUDA graph) driving 29-DoF Rizon 4s arms + Sharpa Wave 5-finger hands to pick up randomly dropped & 3D-oriented FMB peg 93, reorient in-hand, and insert into randomly placed board 571; 1024, 4096 and 8192 parallel robots at 60 Hz policy / 120 Hz physics (fps counts env-steps per second).",
+   "headline": "nvidia_dex_8192"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "boxes_64_gpu0",
+   "benchmark": "render_boxes",
+   "group": "render_boxes 64^3 (262144 boxes)",
+   "series": "GPU 0"
+  },
+  {
+   "id": "boxes_64_gpu1",
+   "benchmark": "render_boxes",
+   "group": "render_boxes 64^3 (262144 boxes)",
+   "series": "GPU 1"
+  },
+  {
+   "id": "boxes_64_gpu01",
+   "benchmark": "render_boxes",
+   "group": "render_boxes 64^3 (262144 boxes)",
+   "series": "GPU 0+1"
+  },
+  {
+   "id": "piper_32x32",
+   "benchmark": "piper_pick",
+   "group": "piper_pick (2.5 s pick, 240 Hz)",
+   "series": "pgs 32x32"
+  },
+  {
+   "id": "piper_64x64",
+   "benchmark": "piper_pick",
+   "group": "piper_pick (2.5 s pick, 240 Hz)",
+   "series": "pgs 64x64"
+  },
+  {
+   "id": "piper_dvi_32x32",
+   "benchmark": "piper_pick",
+   "group": "piper_pick (2.5 s pick, 240 Hz)",
+   "series": "pgs+dvi (fp32) 32x32"
+  },
+  {
+   "id": "piper_dvi_64x64",
+   "benchmark": "piper_pick",
+   "group": "piper_pick (2.5 s pick, 240 Hz)",
+   "series": "pgs+dvi (fp32) 64x64"
+  },
+  {
+   "id": "cairn_32x32",
+   "benchmark": "cairn",
+   "group": "cairn (45 convex stones each, 8 sub-steps, 240 Hz)",
+   "series": "32x32 cairns"
+  },
+  {
+   "id": "cairn_64x64",
+   "benchmark": "cairn",
+   "group": "cairn (45 convex stones each, 8 sub-steps, 240 Hz)",
+   "series": "64x64 cairns"
+  },
+  {
+   "id": "terrain_4x4",
+   "benchmark": "terrain",
+   "group": "terrain (600 bodies per 60 m tile, PGS, 240 Hz)",
+   "series": "4x4 tiles"
+  },
+  {
+   "id": "terrain_8x8",
+   "benchmark": "terrain",
+   "group": "terrain (600 bodies per 60 m tile, PGS, 240 Hz)",
+   "series": "8x8 tiles"
+  },
+  {
+   "id": "terrain_16x16",
+   "benchmark": "terrain",
+   "group": "terrain (600 bodies per 60 m tile, PGS, 240 Hz)",
+   "series": "16x16 tiles"
+  },
+  {
+   "id": "dominoes_1x1",
+   "benchmark": "dominoes",
+   "group": "dominoes (5120 per scene, 1/60 s steps)",
+   "series": "Metamorphysics 1x1"
+  },
+  {
+   "id": "dominoes_2x2",
+   "benchmark": "dominoes",
+   "group": "dominoes (5120 per scene, 1/60 s steps)",
+   "series": "Metamorphysics 2x2"
+  },
+  {
+   "id": "piper_headless_32x32",
+   "benchmark": "piper_pick",
+   "group": "piper_pick headless (1/240 s steps)",
+   "series": "Metamorphysics 32x32"
+  },
+  {
+   "id": "piper_headless_64x64",
+   "benchmark": "piper_pick",
+   "group": "piper_pick headless (1/240 s steps)",
+   "series": "Metamorphysics 64x64"
+  },
+  {
+   "id": "sdf_gears_25x25",
+   "benchmark": "sdf_dcd",
+   "group": "SDF gears (10 per stack, 1/60 s frames, 4 collision steps)",
+   "series": "25x25 stacks"
+  },
+  {
+   "id": "sdf_gears_50x50",
+   "benchmark": "sdf_dcd",
+   "group": "SDF gears (10 per stack, 1/60 s frames, 4 collision steps)",
+   "series": "50x50 stacks"
+  },
+  {
+   "id": "humanoids_4096",
+   "benchmark": "humanoids_one_world",
+   "group": "humanoids_one_world (one world, 5 ms steps, 4 sub-steps)",
+   "series": "4096 humanoids"
+  },
+  {
+   "id": "humanoids_32768",
+   "benchmark": "humanoids_one_world",
+   "group": "humanoids_one_world (one world, 5 ms steps, 4 sub-steps)",
+   "series": "32768 humanoids"
+  },
+  {
+   "id": "wuji_4096",
+   "benchmark": "wuji_hand",
+   "group": "wuji_hand (50 Hz RL policy + 200 Hz physics, single CUDA graph)",
+   "series": "4096 hands"
+  },
+  {
+   "id": "wuji_16384",
+   "benchmark": "wuji_hand",
+   "group": "wuji_hand (50 Hz RL policy + 200 Hz physics, single CUDA graph)",
+   "series": "16384 hands"
+  },
+  {
+   "id": "wuji_32768",
+   "benchmark": "wuji_hand",
+   "group": "wuji_hand (50 Hz RL policy + 200 Hz physics, single CUDA graph)",
+   "series": "32768 hands"
+  },
+  {
+   "id": "nvidia_dex_1024",
+   "benchmark": "nvidia_dex",
+   "group": "nvidia_dex (60 Hz guarded LSTM policy + 120 Hz physics, randomized 3D peg)",
+   "series": "1024 robots"
+  },
+  {
+   "id": "nvidia_dex_4096",
+   "benchmark": "nvidia_dex",
+   "group": "nvidia_dex (60 Hz guarded LSTM policy + 120 Hz physics, randomized 3D peg)",
+   "series": "4096 robots"
+  },
+  {
+   "id": "nvidia_dex_8192",
+   "benchmark": "nvidia_dex",
+   "group": "nvidia_dex (60 Hz guarded LSTM policy + 120 Hz physics, randomized 3D peg)",
+   "series": "8192 robots"
+  }
+ ],
+ "runs": [
+  {
+   "file": "runs/2026-12-22T173951_9d0a5f7_NVIDIA-GeForce-RTX-5090.json",
+   "timestamp": "2026-12-22T17:39:51+00:00",
+   "commit": "9d0a5f7",
+   "gpu": "NVIDIA GeForce RTX 5090",
+   "subject": "Bring back performance dashboard, missing examples, and Example Browser integration"
+  }
+ ]
+}

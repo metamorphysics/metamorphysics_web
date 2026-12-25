@@ -1,0 +1,361 @@
+{
+ "timestamp": "2026-12-22T17:39:51+00:00",
+ "env": {
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "driver": "610.57.04",
+  "gpu_count": 2,
+  "cuda": "13.4",
+  "commit": "9d0a5f7",
+  "commit_date": "2026-12-22T09:39:41-08:00",
+  "subject": "Bring back performance dashboard, missing examples, and Example Browser integration",
+  "dirty": false
+ },
+ "results": {
+  "boxes_64_gpu0": {
+   "status": "ok",
+   "steps": 300,
+   "ms_step": 15.438,
+   "fps": 56.64,
+   "wall_s": 6.7,
+   "stages": {
+    "Physics": 18.147,
+    "Transform sync": 0.188,
+    "Swap buffers": 0.055,
+    "Render submission": 0.044,
+    "Picking": 0.001,
+    "Uninstrumented": 0.012
+   }
+  },
+  "boxes_64_gpu1": {
+   "status": "ok",
+   "steps": 300,
+   "ms_step": 14.887,
+   "fps": 66.79,
+   "wall_s": 5.9,
+   "stages": {
+    "Physics": 14.901,
+    "Transform sync": 0.371,
+    "Swap buffers": 0.062,
+    "Render submission": 0.049,
+    "Picking": 0.001,
+    "Uninstrumented": 0.013
+   }
+  },
+  "boxes_64_gpu01": {
+   "status": "ok",
+   "steps": 300,
+   "ms_step": 10.454,
+   "fps": 94.72,
+   "wall_s": 4.6,
+   "stages": {
+    "Physics": 10.624,
+    "Transform sync": 0.288,
+    "Swap buffers": 0.075,
+    "Render submission": 0.068,
+    "Picking": 0.002,
+    "Uninstrumented": 0.022
+   }
+  },
+  "piper_32x32": {
+   "status": "ok",
+   "steps": 600,
+   "ms_step": 5.586,
+   "fps": 183315.4,
+   "wall_s": 4.4,
+   "stages": {
+    "piper solve and integrate": 4.395,
+    "piper narrowphase": 0.744,
+    "piper broadphase": 0.444,
+    "piper control": 0.392,
+    "piper viewer map VBO": 0.046,
+    "piper viewer render submission": 0.021,
+    "piper viewer swap buffers": 0.02,
+    "piper contact filter": 0.012,
+    "piper viewer GPU transforms": 0.005,
+    "piper viewer unmap VBO": 0.002,
+    "Uninstrumented": 0.019
+   }
+  },
+  "piper_64x64": {
+   "status": "ok",
+   "steps": 600,
+   "ms_step": 9.433,
+   "fps": 434220.3,
+   "wall_s": 8.1,
+   "stages": {
+    "piper solve and integrate": 6.529,
+    "piper broadphase": 1.918,
+    "piper narrowphase": 0.766,
+    "piper control": 0.566,
+    "piper viewer map VBO": 0.047,
+    "piper viewer render submission": 0.024,
+    "piper viewer swap buffers": 0.022,
+    "piper contact filter": 0.011,
+    "piper viewer GPU transforms": 0.005,
+    "piper viewer unmap VBO": 0.002,
+    "Uninstrumented": 0.024
+   }
+  },
+  "piper_dvi_32x32": {
+   "status": "ok",
+   "steps": 600,
+   "ms_step": 7.964,
+   "fps": 128578.6,
+   "wall_s": 6.0,
+   "stages": {
+    "piper solve and integrate": 6.701,
+    "piper narrowphase": 0.74,
+    "piper broadphase": 0.45,
+    "piper control": 0.399,
+    "piper viewer map VBO": 0.045,
+    "piper viewer render submission": 0.022,
+    "piper viewer swap buffers": 0.018,
+    "piper contact filter": 0.011,
+    "piper viewer GPU transforms": 0.004,
+    "piper viewer unmap VBO": 0.002,
+    "Uninstrumented": 0.024
+   }
+  },
+  "piper_dvi_64x64": {
+   "status": "ok",
+   "steps": 360,
+   "ms_step": 22.577,
+   "fps": 181423.6,
+   "wall_s": 10.4
+  },
+  "cairn_32x32": {
+   "status": "ok",
+   "steps": 600,
+   "ms_step": 2.739,
+   "fps": 373859.1,
+   "wall_s": 2.7,
+   "stages": {
+    "step": 3.097,
+    "render": 0.053,
+    "render sync": 0.049,
+    "Uninstrumented": 0.013
+   }
+  },
+  "cairn_64x64": {
+   "status": "ok",
+   "steps": 600,
+   "ms_step": 7.745,
+   "fps": 528857.3,
+   "wall_s": 7.3,
+   "stages": {
+    "step": 7.952,
+    "render": 0.053,
+    "render sync": 0.048,
+    "Uninstrumented": 0.016
+   }
+  },
+  "terrain_4x4": {
+   "status": "ok",
+   "steps": 599,
+   "ms_step": 0.909,
+   "fps": 17601.8,
+   "wall_s": 1.2,
+   "stages": {
+    "manifoldStep": 0.614,
+    "computeContacts": 0.197,
+    "calculateOverlappingPairs": 0.13,
+    "prepareContacts": 0.1,
+    "GPU Sort contact constraints (determinism)": 0.098,
+    "setupGpuAabbs": 0.007,
+    "Uninstrumented": 0.09
+   }
+  },
+  "terrain_8x8": {
+   "status": "ok",
+   "steps": 599,
+   "ms_step": 1.312,
+   "fps": 48780.5,
+   "wall_s": 1.7,
+   "stages": {
+    "manifoldStep": 0.85,
+    "computeContacts": 0.272,
+    "calculateOverlappingPairs": 0.164,
+    "prepareContacts": 0.138,
+    "GPU Sort contact constraints (determinism)": 0.122,
+    "setupGpuAabbs": 0.009,
+    "Uninstrumented": 0.092
+   }
+  },
+  "terrain_16x16": {
+   "status": "ok",
+   "steps": 599,
+   "ms_step": 3.478,
+   "fps": 73605.5,
+   "wall_s": 4.2,
+   "stages": {
+    "manifoldStep": 2.275,
+    "computeContacts": 0.639,
+    "calculateOverlappingPairs": 0.313,
+    "prepareContacts": 0.293,
+    "GPU Sort contact constraints (determinism)": 0.202,
+    "setupGpuAabbs": 0.012,
+    "Uninstrumented": 0.11
+   }
+  },
+  "dominoes_1x1": {
+   "status": "ok",
+   "steps": 600,
+   "ms_step": 0.64,
+   "fps": 1562.5,
+   "wall_s": 1.0,
+   "stages": {
+    "manifoldStep": 0.397,
+    "calculateOverlappingPairs": 0.136,
+    "computeContacts": 0.113,
+    "prepareContacts": 0.107,
+    "GPU Sort contact constraints (determinism)": 0.052,
+    "setupGpuAabbs": 0.008,
+    "Uninstrumented": 0.108
+   }
+  },
+  "dominoes_2x2": {
+   "status": "ok",
+   "steps": 600,
+   "ms_step": 0.82,
+   "fps": 4878.0,
+   "wall_s": 1.3,
+   "stages": {
+    "manifoldStep": 0.468,
+    "calculateOverlappingPairs": 0.202,
+    "computeContacts": 0.132,
+    "prepareContacts": 0.124,
+    "GPU Sort contact constraints (determinism)": 0.053,
+    "setupGpuAabbs": 0.009,
+    "Uninstrumented": 0.125
+   }
+  },
+  "piper_headless_32x32": {
+   "status": "ok",
+   "steps": 600,
+   "ms_step": 4.819,
+   "fps": 212492.2,
+   "wall_s": 3.7
+  },
+  "piper_headless_64x64": {
+   "status": "ok",
+   "steps": 600,
+   "ms_step": 7.183,
+   "fps": 570235.3,
+   "wall_s": 6.0
+  },
+  "sdf_gears_25x25": {
+   "status": "ok",
+   "steps": 300,
+   "ms_step": 6.118,
+   "fps": 102157.6,
+   "wall_s": 2.4,
+   "stages": {
+    "Contact solve and integration": 3.283,
+    "SDF collision detection": 2.807,
+    "State download and validation": 1.189,
+    "Joint preparation": 0.007,
+    "Uninstrumented": 0.022
+   }
+  },
+  "sdf_gears_50x50": {
+   "status": "ok",
+   "steps": 300,
+   "ms_step": 16.149,
+   "fps": 154808.3,
+   "wall_s": 5.4,
+   "stages": {
+    "SDF collision detection": 7.617,
+    "Contact solve and integration": 5.114,
+    "State download and validation": 4.146,
+    "Joint preparation": 0.006,
+    "Uninstrumented": 0.021
+   }
+  },
+  "humanoids_4096": {
+   "status": "ok",
+   "steps": 200,
+   "ms_step": 1.579,
+   "fps": 2594046.9,
+   "wall_s": 1.3,
+   "stages": {
+    "manifoldStep": 1.109,
+    "calculateOverlappingPairs": 0.238,
+    "computeContacts": 0.171,
+    "GPU Sort contact constraints (determinism)": 0.115,
+    "setupGpuAabbs": 0.012,
+    "prepareContacts": 0.009,
+    "Uninstrumented": 0.042
+   }
+  },
+  "humanoids_32768": {
+   "status": "ok",
+   "steps": 200,
+   "ms_step": 8.505,
+   "fps": 3852792.5,
+   "wall_s": 6.0,
+   "stages": {
+    "manifoldStep": 6.586,
+    "calculateOverlappingPairs": 1.048,
+    "computeContacts": 0.619,
+    "GPU Sort contact constraints (determinism)": 0.186,
+    "setupGpuAabbs": 0.06,
+    "prepareContacts": 0.028,
+    "Uninstrumented": 0.078
+   }
+  },
+  "wuji_4096": {
+   "status": "ok",
+   "steps": 500,
+   "ms_step": 2.052,
+   "fps": 1996101.4,
+   "wall_s": 1.9
+  },
+  "wuji_16384": {
+   "status": "ok",
+   "steps": 500,
+   "ms_step": 3.953,
+   "fps": 4144700.2,
+   "wall_s": 2.6
+  },
+  "wuji_32768": {
+   "status": "ok",
+   "steps": 500,
+   "ms_step": 7.164,
+   "fps": 4573981.0,
+   "wall_s": 4.3
+  },
+  "nvidia_dex_1024": {
+   "status": "ok",
+   "steps": 600,
+   "ms_step": 5.574,
+   "fps": 183710.1,
+   "wall_s": 4.4
+  },
+  "nvidia_dex_4096": {
+   "status": "ok",
+   "steps": 600,
+   "ms_step": 10.489,
+   "fps": 390504.3,
+   "wall_s": 7.2
+  },
+  "nvidia_dex_8192": {
+   "status": "ok",
+   "steps": 600,
+   "ms_step": 14.799,
+   "fps": 553550.9,
+   "wall_s": 9.9
+  }
+ },
+ "complete": true,
+ "previews": {
+  "render_boxes": "previews/boxes_64_gpu0.png",
+  "piper_pick": "previews/piper_32x32.png",
+  "cairn": "previews/cairn_32x32.png",
+  "terrain": "previews/terrain_8x8.png",
+  "dominoes": "previews/dominoes_2x2.png",
+  "sdf_dcd": "previews/sdf_gears_50x50.png",
+  "humanoids_one_world": "previews/humanoids_32768.png",
+  "wuji_hand": "previews/wuji_32768.png",
+  "nvidia_dex": "previews/nvidia_dex_8192.png"
+ }
+}
