@@ -25,6 +25,11 @@ class Game {
     this.demo = true; this.film = null; this.asked = null;
     let store = null; try { store = localStorage; } catch { /* forbidden: this visit only */ }
     this.top = new Top10(first, store); this.saved = store;
+    this.visitor = "";
+    try {
+      this.visitor = store.getItem("microduck_ski_vid") || "";
+      if (!this.visitor) { this.visitor = Math.random().toString(36).slice(2, 10); store.setItem("microduck_ski_vid", this.visitor); }
+    } catch { this.visitor = Math.random().toString(36).slice(2, 10); }
     try { this.sound.on = store.getItem("microduck_ski_tune") !== "off"; } catch { /* on */ }
     this.canvas = scene.gl.canvas; this.insets = [0, 0, 0, 0];
     this.input = new Input(this.canvas, this);
@@ -38,9 +43,34 @@ class Game {
   async join() {
     const all = await Everyone.find();
     if (!all) return;
+    all.lookupIp();
     try { if (!await all.load(this.build)) return; } catch (e) { console.warn("no shared table: " + e.message); return; }
     this.everyone = all;
     if (!options.has("seed")) { this.home = all.seed; if (this.demo) { this.seed = this.home; this.start(); } }        // (this week's hill)
+  }
+  logPlay(outcome) {                             // log every human game (even without highscore) to the sheet's "plays" tab
+    const { everyone: all, run } = this;
+    if (!all || !run || run._logged || this.demo || this.watching) return;
+    if (options.has("pilot") && !all.url.startsWith("http://localhost")) return;
+    run._logged = true;
+    const r = run.rules;
+    const place = all.counts(run) ? all.table(run.mode, this.first).filter((q) => q.score >= r.score).length + 1 : 99;
+    const device = (this.input?.touch || (navigator.maxTouchPoints > 0 && Math.min(innerWidth, innerHeight) < 900)) ? "mobile" : "desktop";
+    all.logPlay({
+      build: this.build,
+      visitor: this.visitor,
+      name: this.top.name || "",
+      score: r.score,
+      metres: r.far,
+      finished: r.madeIt,
+      outcome,
+      mode: run.mode,
+      stage: run.stage,
+      seed: run.seed,
+      time: Math.round(run.steps * 0.02 * 10) / 10,
+      device,
+      highscore: place <= 10 && r.score > 0
+    });
   }
   get which() { return this.demo ? this.passing : this.picked; }
   get tabs() { return !this.everyone ? [] : [["THIS WEEK", "week"], ...(this.everyone.ever ? [["ALL TIME", "ever"]] : []), ["MINE", "mine"]]; }
@@ -116,6 +146,7 @@ class Game {
     if (r.madeIt && !this.demo) this.sound.click("done");
     if (this.demo || this.watching) return;
     this.best = Math.max(this.best, r.score);
+    this.logPlay(r.madeIt ? "finished" : "over");
     this.lastRun = { name: this.top.name || "AAA", seed: run.seed, hill: run.stage, mode: run.mode, keys: encode(run.keys), score: r.score };
     this.row = { ...this.lastRun, metres: r.far, finished: r.madeIt, day: new Date().toISOString().slice(0, 10), build: this.build };
     if (!this.top.add(this.mode, this.row)) this.row = null;                      // (at once, with your last letters)
@@ -178,10 +209,10 @@ class Game {
       else if (k === "initials") { if (this.row && this.finished !== null) this.entry = new Initials(this.row.name); }
       else if (k === "tune") { this.sound.on = !this.sound.on; try { this.saved.setItem("microduck_ski_tune", this.sound.on ? "on" : "off"); } catch { /* this visit only */ } }
       else if (["week", "ever", "mine"].includes(k)) { if (this.demo) { this.passing = k; this.held = performance.now() + 15000; } else this.picked = k; }          // (in the demo: that table stays for a while)
-      else if (k === "restart") this.start();
+      else if (k === "restart") { if (this.finished === null && this.run.steps >= 150) this.logPlay("retry"); this.start(); }
       else if (k === "camera") this.view = (this.view + 1) % 3;
-      else if (k === "quit") { if (!this.demo) { this.demo = true; this.start(); } }
-      else if (k === "new") { this.stage = this.demo ? 1 : this.stage + this.run.rules.madeIt; ++this.seed; this.attempt = 0; this.start(); }
+      else if (k === "quit") { if (!this.demo) { if (this.finished === null && this.run.steps >= 150) this.logPlay("retry"); this.demo = true; this.start(); } }
+      else if (k === "new") { if (this.finished === null && this.run.steps >= 150) this.logPlay("retry"); this.stage = this.demo ? 1 : this.stage + this.run.rules.madeIt; ++this.seed; this.attempt = 0; this.start(); }
       else if (k !== "enter" && k !== "back") left.push(k);
     }
     this.pressed = left;
