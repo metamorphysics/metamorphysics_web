@@ -7,8 +7,8 @@
 //   k_pull    the page's cube drag (preview.html's pullCube) on one world, on the GPU.
 
 @compute @workgroup_size(64)
-fn k_copy(@builtin(global_invocation_id) gid: vec3u) {
-  let k = i32(gid.x);
+fn k_copy(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) groups: vec3u) {
+  let k = i32(gid.x + gid.y * groups.x * 64u);
   let ns = DIM_STATE * U.N;
   let ni = DIM_IMPULSES * U.N;
   if (k < ns) { ph[U.o_state + k] = ph[U.o_next_state + k]; }

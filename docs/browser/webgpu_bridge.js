@@ -3,7 +3,7 @@
 //
 // WebGPU bridge for Bullet 4 Example Browser (WebAssembly):
 //   1. window.B4PT      — WebGPU TinyPathTracer (rendering backend, independent of physics, all examples)
-//   2. window.B4WujiGPU — WebGPU Wuji Hand 2 parallel compute engine (physics backend, 1..64 hands)
+//   2. window.B4WujiGPU — WebGPU Wuji Hand 2 parallel compute engine (physics backend, 1..32768 hands)
 
 const params = new URLSearchParams(window.location.search);
 const allowCpuWebGpu = params.get('cpu') === '1';
@@ -55,7 +55,7 @@ function updateToastFromStates() {
   } else if (wujiState.compiling && wujiState.status) {
     setToast(wujiState.status);
   } else {
-    setToast('');
+    setToast(showcase?.status || '');
   }
 }
 
@@ -85,11 +85,25 @@ async function ensurePtInit() {
         pt.settings.renderScale = 0.75;
       }
       ptState.pt = pt;
+      ptState.lastW = ptState.lastH = 0;
+      ptState.supported = true;
+      ptState.reason = '';
+      pt.device.lost.then(info => {
+        if (ptState.pt !== pt) return;
+        ptState.pt = null;
+        ptState.supported = ptState.enabled = ptState.ready = ptState.sceneLoaded = false;
+        ptState.reason = info.message || 'WebGPU device lost';
+        ptCanvas.style.display = 'none';
+        if (showcase) failShowcase(ptState.reason);
+      });
+      pt.device.addEventListener('uncapturederror', event => {
+        if (ptState.pt === pt && showcase) failShowcase(event.error.message);
+      });
       ptState.ready = true;
       ptState.compiling = false;
       ptState.status = '';
       ptState.sceneLoaded = false;
-      ptCanvas.style.display = ptState.enabled ? 'block' : 'none';
+      ptCanvas.style.display = ptState.enabled && !showcase ? 'block' : 'none';
       updateToastFromStates();
       return true;
     } catch (e) {
@@ -110,7 +124,139 @@ async function ensurePtInit() {
   return ptState.initPromise;
 }
 
+// The browser owns navigation and the camera. Keep large static scenes in JS
+// so WebGPU can build the acceleration structures without copying via Wasm.
+const action = document.getElementById('scene-action');
+let showcase = null;
+
+function stopShowcase() {
+  if (!showcase) return;
+  showcase.controller.abort();
+  if (showcase.settings && ptState.pt) Object.assign(ptState.pt.settings, showcase.settings);
+  const previous = showcase.previous;
+  ptState.sceneLoaded = false;
+  showcase = null;
+  if (previous !== undefined) window.B4PT.setEnabled(previous);
+  action.hidden = true;
+  action.replaceChildren();
+  updateToastFromStates();
+}
+
+function failShowcase(reason) {
+  if (!showcase || showcase.failed) return;
+  const request = showcase;
+  request.failed = true;
+  request.controller.abort();
+  request.status = '';
+  ptState.sceneLoaded = false;
+  window.B4PT.setCanvasVisible(false);
+  action.textContent = 'This example requires the WebGPU path tracer. ' + reason;
+  const retry = document.createElement('button');
+  retry.textContent = 'Retry WebGPU';
+  retry.onclick = () => {
+    if (request === showcase) startShowcase(...request.args, true);
+  };
+  action.append(document.createElement('br'), retry);
+  action.hidden = false;
+  updateToastFromStates();
+}
+
+function resetShowcaseCamera(index) {
+  if (!showcase) return;
+  showcase.view = index;
+  const scene = showcase.scene;
+  if (!scene) return;
+  const key = ['front', 'wide', 'detail', 'caustics'][index];
+  showcase.camera = scene.cornellCameras?.[key] || scene.orbitCamera;
+  if (ptState.pt) {
+    ptState.pt.settings.nearClip = showcase.camera.distance * 0.01;
+    ptState.pt.settings.farClip = showcase.camera.distance * 100;
+    ptState.pt.resetHistory(false);
+  }
+}
+
+function uploadShowcase() {
+  if (!showcase?.scene || !ptState.enabled || !ptState.ready || ptState.sceneLoaded) return;
+  const pt = ptState.pt;
+  try {
+    showcase.settings = { ...pt.settings };
+    pt.loadScene(showcase.scene);
+    const distance = showcase.scene.orbitCamera.distance;
+    pt.settings.nearClip = distance * 0.01;
+    pt.settings.farClip = distance * 100;
+    if (isMobileViewport) {
+      pt.settings.coatSamples = 1;
+      pt.settings.specBounces = Math.min(pt.settings.specBounces, 8);
+    }
+    ptState.sceneLoaded = true;
+  } catch (error) {
+    failShowcase(error.message || 'Could not upload this scene to the GPU.');
+  }
+}
+
+async function startShowcase(id, variant, glassPieces, offline, retry = false) {
+  stopShowcase();
+  const request = { args: [id, variant, glassPieces, offline], controller: new AbortController(),
+                    view: 0, status: 'Checking WebGPU…' };
+  showcase = request;
+  ptState.sceneLoaded = false;
+  window.B4PT.setCanvasVisible(false);
+  updateToastFromStates();
+  // The probe can finish after the initial sample is selected. Keep the
+  // physics renderer preference and check WebGPU before fetching any assets.
+  await gpuProbe;
+  if (showcase !== request) return;
+  request.previous = ptState.enabled;
+  if (!ptState.supported && !retry) return failShowcase(ptState.reason);
+  ptState.enabled = true;
+  const ready = await ensurePtInit();
+  if (showcase !== request || request.failed) return;
+  if (!ready) return failShowcase(ptState.reason);
+  request.status = 'Preparing scene…';
+  updateToastFromStates();
+  try {
+    const ver = document.documentElement.dataset.ver || '';
+    const { MODELS, loadModel } = await import('./pathtracer/scenes.js?v=' + ver);
+    if (showcase !== request || request.failed) return;
+    const model = { ...MODELS.find(m => m.id === id), glassPieces };
+    if (id === 'cornell') model.obj = variant + '.obj';
+    const progress = (label, detail) => {
+      if (showcase !== request || request.failed) return;
+      request.status = detail || label;
+      updateToastFromStates();
+    };
+    progress('Loading ' + model.label);
+    const scene = await loadModel(model, progress, request.controller.signal, offline);
+    if (showcase !== request || request.failed) return;
+    request.scene = scene;
+    request.status = '';
+    uploadShowcase();
+    resetShowcaseCamera(request.view);
+    updateToastFromStates();
+  } catch (error) {
+    if (showcase !== request || request.failed) return;
+    request.status = 'Could not load ' + id + ': ' + error.message;
+    console.warn('Scene load failed', error);
+    updateToastFromStates();
+  }
+}
+
 window.B4PT = {
+  startShowcase, stopShowcase, resetShowcaseCamera,
+  showcaseReady: () => Boolean(showcase && ptState.sceneLoaded),
+  takeShowcaseCamera: () => {
+    const camera = showcase?.camera || null;
+    if (showcase) showcase.camera = null;
+    return camera;
+  },
+  setEnvironment: (rotation, scale) => {
+    if (!showcase?.scene || !ptState.sceneLoaded) return;
+    const l = ptState.pt.sceneState.lights;
+    if (l.envRotation === rotation && l.envScale === scale) return;
+    l.envRotation = rotation;
+    l.envScale = scale;
+    ptState.pt.resetHistory(false);
+  },
   isSupported: () => (ptState.supported ? 1 : 0),
   isEnabled: () => (ptState.enabled ? 1 : 0),
   isReady: () => (ptState.ready ? 1 : 0),
@@ -121,6 +267,7 @@ window.B4PT = {
     if (ptCanvas) ptCanvas.style.display = vis ? 'block' : 'none';
   },
   setEnabled: (flag) => {
+    if (showcase) return;
     const want = Boolean(flag);
     if (want && !ptState.supported) return;
     ptState.enabled = want;
@@ -149,16 +296,16 @@ window.B4PT = {
   addTexture: (rgbaPtr, w, h) => {
     if (!ptState.pending || !window.Module?.HEAPU8) return;
     const len = w * h * 4;
-    const rgba = new Uint8Array(Module.HEAPU8.buffer, rgbaPtr, len).slice();
+    const rgba = new Uint8Array(Module.HEAPU8.buffer, rgbaPtr >>> 0, len).slice();
     ptState.pending.textures.push({ width: w, height: h, rgba, filter: 1 });
   },
   addShape: (vertsPtr, numVerts, idxPtr, numIndices, texIdx, matKind, param, coat, coatFuzz, coatGrazing) => {
     if (!ptState.pending || !window.Module?.HEAPF32 || !window.Module?.HEAP32) return;
     const vertices = (vertsPtr && numVerts > 0)
-      ? new Float32Array(Module.HEAPF32.buffer, vertsPtr, numVerts * 9).slice()
+      ? new Float32Array(Module.HEAPF32.buffer, vertsPtr >>> 0, numVerts * 9).slice()
       : new Float32Array(0);
     const indices = (idxPtr && numIndices > 0)
-      ? new Int32Array(Module.HEAP32.buffer, idxPtr, numIndices).slice()
+      ? new Int32Array(Module.HEAP32.buffer, idxPtr >>> 0, numIndices).slice()
       : new Int32Array(0);
     ptState.pending.shapes.push({
       kind: 'mesh',
@@ -175,7 +322,8 @@ window.B4PT = {
   finishScene: (instPtr, numInstances) => {
     if (!ptState.ready || !ptState.pt || !ptState.pending || !window.Module?.HEAPF32) return;
     const f = Module.HEAPF32;
-    const base = instPtr >> 2;
+    // The dashboard grids can place the transform buffer above the 2 GiB boundary.
+    const base = instPtr >>> 2;
     const instances = new Array(numInstances);
     for (let i = 0; i < numInstances; i++) {
       const o = base + i * 16;
@@ -219,13 +367,15 @@ window.B4PT = {
       const lLen = Math.hypot(p.light[0], p.light[1], p.light[2]) || 1;
       lights = {
         up,
-        skyZenith: [0.24, 0.42, 0.74],
-        skyHorizon: [0.72, 0.82, 0.94],
-        skyGround: [0.22, 0.24, 0.28],
+        // Match TinyPathTracer's daylight for physics scenes. The marble
+        // floor reflects both the sky and the directional light.
+        skyZenith: [0.28, 0.38, 0.58],
+        skyHorizon: [0.62, 0.66, 0.72],
+        skyGround: [0.22, 0.21, 0.20],
         sunOn: true,
         sunDir: [p.light[0] / lLen, p.light[1] / lLen, p.light[2] / lLen],
-        sunRadiance: [3.2, 3.0, 2.7],
-        sunDisk: [20.0, 18.0, 15.0],
+        sunRadiance: [0.95, 0.90, 0.82],
+        sunDisk: [7.60, 7.20, 6.56],
         bgOn: false,
         lampOn: false,
       };
@@ -243,7 +393,7 @@ window.B4PT = {
   updateInstances: (instPtr, numInstances) => {
     if (!ptState.ready || !ptState.pt || !ptState.sceneLoaded || !window.Module?.HEAPF32) return;
     const f = Module.HEAPF32;
-    const base = instPtr >> 2;
+    const base = instPtr >>> 2;
     ptState.pt.updateInstances((insts) => {
       const n = Math.min(numInstances, insts.length);
       for (let i = 0; i < n; i++) {
@@ -262,12 +412,17 @@ window.B4PT = {
     const dpr = Math.min(window.devicePixelRatio || 1, isMobileViewport ? 1.25 : 1.5);
     const w = Math.max(64, Math.round(cssW * dpr));
     const h = Math.max(64, Math.round(cssH * dpr));
-    if (w !== ptState.lastW || h !== ptState.lastH) {
-      ptState.pt.resize(w, h);
-      ptState.lastW = w;
-      ptState.lastH = h;
+    try {
+      if (w !== ptState.lastW || h !== ptState.lastH) {
+        ptState.pt.resize(w, h);
+        ptState.lastW = w;
+        ptState.lastH = h;
+      }
+      ptState.pt.render({ eye: [ex, ey, ez], target: [tx, ty, tz], up: [ux, uy, uz], fovY: fovYDeg }, Boolean(moved));
+    } catch (error) {
+      if (!showcase) throw error;
+      failShowcase(error.message || 'Unable to trace this frame.');
     }
-    ptState.pt.render({ eye: [ex, ey, ez], target: [tx, ty, tz], up: [ux, uy, uz], fovY: fovYDeg }, Boolean(moved));
   },
   getScale: () => ptState.pt?.settings.renderScale ?? 0.75,
   setScale: (v) => {
@@ -292,7 +447,7 @@ window.B4PT = {
 };
 
 // ---------------------------------------------------------------------------
-// 2. WebGPU Physics Engine for Wuji Hand 2 (1 / 4 / 16 / 64 parallel hands)
+// 2. WebGPU Physics Engine for Wuji Hand 2 (up to 32,768 parallel hands)
 // ---------------------------------------------------------------------------
 const handsQuery = parseInt(params.get('hands') || '16', 10);
 const wujiState = {
@@ -302,12 +457,13 @@ const wujiState = {
   compiling: false,
   ready: false,
   status: '',
-  hands: [1, 4, 16, 64].includes(handsQuery) ? handsQuery : 16,
+  hands: [1, 4, 16, 64, 256, 1024, 4096, 16384, 32768].includes(handsQuery) ? handsQuery : 16,
   seed: 2027,
   trainCfg: false,
   kernels: null,
   sim: null,
   simHands: 0,
+  drawn: 0,
   poses: null,
   posesPending: false,
   countersPending: false,
@@ -320,7 +476,7 @@ function requestWujiPoses() {
   if (wujiState.posesPending || !wujiState.sim) return;
   wujiState.posesPending = true;
   const s = wujiState.sim;
-  s.poses()
+  s.poses(wujiState.drawn)
     .then((p) => { if (s === wujiState.sim) wujiState.poses = p; })
     .catch(() => {})
     .finally(() => { wujiState.posesPending = false; });
@@ -432,12 +588,13 @@ window.B4WujiGPU = {
     updateToastFromStates();
   },
   setHands: (n) => {
-    const clamped = Math.max(1, Math.min(64, n | 0));
+    const clamped = Math.max(1, Math.min(32768, n | 0));
     if (wujiState.hands === clamped) return;
     wujiState.hands = clamped;
     if (wujiState.enabled) ensureWujiSim();
   },
-  reset: (seed, trainCfg) => {
+  reset: (seed, trainCfg, drawn) => {
+    wujiState.drawn = drawn;
     wujiState.seed = seed >>> 0;
     wujiState.trainCfg = Boolean(trainCfg);
     if (wujiState.sim && wujiState.simHands === wujiState.hands) {
@@ -461,12 +618,12 @@ window.B4WujiGPU = {
   copyPoses: (dstPtr, maxFloats) => {
     if (!wujiState.poses || !window.Module?.HEAPF32) return 0;
     const n = Math.min(wujiState.poses.length, maxFloats);
-    Module.HEAPF32.set(wujiState.poses.subarray(0, n), dstPtr >> 2);
+    Module.HEAPF32.set(wujiState.poses.subarray(0, n), dstPtr >>> 2);
     return n;
   },
   copyStats: (dstPtr) => {
     if (!window.Module?.HEAPF64) return;
-    Module.HEAPF64.set(wujiState.stats, dstPtr >> 3);
+    Module.HEAPF64.set(wujiState.stats, dstPtr >>> 3);
   },
   setPull: (world, lx, ly, lz, tx, ty, tz) => {
     if (wujiState.sim) wujiState.sim.setPull({ world: world | 0, local: [lx, ly, lz], target: [tx, ty, tz] });
@@ -479,9 +636,9 @@ window.B4WujiGPU = {
 // ---------------------------------------------------------------------------
 // 3. Probe WebGPU once at startup & honor URL defaults (?render=, ?physics=)
 // ---------------------------------------------------------------------------
-(async function probeWebGpu() {
+const gpuProbe = (async function probeWebGpu() {
   if (!navigator.gpu) {
-    ptState.reason = 'No WebGPU in this browser (using WebGL2)';
+    ptState.reason = 'WebGPU is unavailable in this browser.';
     wujiState.reason = 'No WebGPU in this browser (using CPU Wasm)';
     ptState.probed = true;
     return;
@@ -489,7 +646,7 @@ window.B4WujiGPU = {
   try {
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) {
-      ptState.reason = 'No WebGPU GPU adapter found';
+      ptState.reason = 'No WebGPU adapter found. Check that hardware acceleration is enabled.';
       wujiState.reason = 'No WebGPU GPU adapter found';
       ptState.probed = true;
       return;
@@ -513,10 +670,9 @@ window.B4WujiGPU = {
     }
     ptState.probed = true;
 
-    // Default rendering: WebGPU path tracer when hardware WebGPU is available (matching pybullet.org/metamorphysics),
-    // unless ?render=webgl2 is specified.
+    // Physics examples start in WebGL 2. Path Tracer scenes request WebGPU separately.
     const renderParam = params.get('render') || params.get('backend');
-    const wantPt = renderParam ? (renderParam === 'pathtracer' || renderParam === 'webgpu') : true;
+    const wantPt = renderParam === 'pathtracer' || renderParam === 'webgpu';
     if (wantPt && ptState.supported) {
       ptState.enabled = true;
       ensurePtInit();

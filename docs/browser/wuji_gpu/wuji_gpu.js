@@ -310,9 +310,15 @@ export class WujiGpuSim {
   }
   _substep(pass, first) { this._dispatch(pass, 'k_substep', Math.ceil(this.N / 64), this.bgHand[first ? 1 : 0]); }
   // tds_bake's step, then Batch.step's copies (impulses <- impulses_next, state <- next_state)
+  _copy(pass) {
+    // 32,768 worlds need 123,904 workgroups, exceeding the per-axis WebGPU limit.
+    const groups = Math.ceil((53 + 189) * this.N / 64);
+    const rows = Math.ceil(groups / this.device.limits.maxComputeWorkgroupsPerDimension);
+    this._dispatch(pass, 'k_copy', [Math.ceil(groups / rows), rows]);
+  }
   _tdsStep(pass) {
     for (const e of this.k.tdsMeta.functions.step.entries) this._dispatch(pass, e, Math.ceil(this.N / 64), this.bgTds.step);
-    this._dispatch(pass, 'k_copy', Math.ceil((53 + 189) * this.N / 64));
+    this._copy(pass);
   }
   _post(pass) {
     const g = Math.ceil(this.N / 64);
@@ -422,14 +428,15 @@ export class WujiGpuSim {
     return out;
   }
 
-  // every world's bodies (35 x 7 floats each, as WujiSim.poses()), after the steps queued so far
-  async poses() {
+  // Simulate every world, but only transfer the requested prefix of the world-major pose buffer.
+  async poses(count = this.N) {
+    count = Math.min(count || this.N, this.N);
     const enc = this.device.createCommandEncoder();
     const pass = enc.beginComputePass();
-    this._dispatch(pass, 'k_poses', Math.ceil(this.N / 64));
+    this._dispatch(pass, 'k_poses', Math.ceil(count / 64));
     pass.end();
     this.device.queue.submit([enc.finish()]);
-    return new Float32Array(await this._read(this.tf, this.off.poses * 4, NBODY * 7 * this.N * 4));
+    return new Float32Array(await this._read(this.tf, this.off.poses * 4, NBODY * 7 * count * 4));
   }
 
   // a task, physics or global array by name: (dim, N) for the per-world ones (row k of world w at k * N + w); obs,
@@ -513,7 +520,7 @@ export class WujiGpuSim {
       case 'step_all': this._encodeStep(pass); break;
       case 'k_post1': this._dispatch(pass, 'k_post1', Math.ceil(this.N / 64)); break;
       case 'k_post2': this._dispatch(pass, 'k_post2', Math.ceil(this.N / 64)); break;
-      case 'k_copy': this._dispatch(pass, 'k_copy', Math.ceil((53 + 189) * this.N / 64)); break;
+      case 'k_copy': this._copy(pass); break;
       default: {
         const e = this.k.tdsMeta.functions.step.entries.concat(this.k.tdsMeta.functions.prepare.entries);
         if (!e.includes(what)) throw new Error(`wuji_gpu: no kernel ${what}`);
